@@ -1,0 +1,5 @@
+@{ ViewData["Title"] = "Search"; var h = (List<Hazard>)ViewBag.H; var i = (List<Incident>)ViewBag.I; var a = (List<ActionItem>)ViewBag.A; string q = ViewBag.Q; }
+<h1>Search results</h1><p class="mut">@(string.IsNullOrEmpty(q) ? "Type something in the search box above." : $"Results for “{q}”")</p>
+<div class="card"><h2>Hazards (@h.Count)</h2>@foreach (var x in h) { <div class="li"><a asp-action="Hazards" asp-route-q="@x.Code" asp-route-unit="all">@x.Code</a> @x.Name<small>@x.Loc · @x.Level risk</small></div> }</div>
+<div class="card"><h2>Incidents (@i.Count)</h2>@foreach (var x in i) { <div class="li"><a asp-action="Incidents" asp-route-id="@x.Id">@x.Code</a> @x.What<small>@x.Type · @x.Location</small></div> }</div>
+<div class="card"><h2>Actions (@a.Count)</h2>@foreach (var x in a) { <div class="li"><a asp-action="Actions">@x.Code</a> @x.Title<small>@x.Owner · @Data.DueText(x)</small></div> }</div>

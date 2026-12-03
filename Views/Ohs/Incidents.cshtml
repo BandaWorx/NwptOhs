@@ -1,0 +1,72 @@
+@model IncidentForm
+@{ ViewData["Title"] = "Report an incident"; var list = (List<Incident>)ViewBag.List; var sel = (Incident?)ViewBag.Sel; var mgr = Data.Mgr(User);
+   string Lbl(Incident i) => i.Status >= 7 ? "Closed" : Data.Steps[i.Status - 1].Item1; }
+<form id="f" method="post" asp-action="Incidents" enctype="multipart/form-data">
+<div class="bar">
+  <div><h1>Report an incident</h1><span class="pill">ISO 45001 · 10.2 Incident, nonconformity and corrective action · 5.4 Worker participation</span></div>
+  <div class="row"><button type="button" id="draft" class="btn">Save draft</button><button class="btn p">Submit report</button></div>
+</div>
+<div class="grid g2" style="grid-template-columns:1.9fr 1fr;align-items:start">
+  <div class="card">
+    <h2>Incident details</h2>
+    <label>Type of report</label>
+    <div class="radios">
+      @foreach (var t in new[] { "Near miss", "Injury", "Illness", "Unsafe condition", "Property damage" }) { <label><input type="radio" name="Type" value="@t" checked="@(Model.Type == t)">@t</label> }
+    </div>
+    <div class="two"><div><label>Date and time</label><input type="datetime-local" name="When" required></div><div><label>Location</label><input type="text" name="Location" required></div></div>
+    <label>Unit</label><input type="text" value="@Data.Unit(User)" readonly><small>Filled in from your account</small>
+    <label>Site</label><select name="Site">@Data.SiteOpts(Data.Cur(Context.Request))</select>
+    <label>What happened?</label><textarea name="What" required></textarea>
+    <div class="two"><div><label>People involved</label><input type="text" name="People"></div><div><label>Immediate action taken</label><input type="text" name="Immediate"></div></div>
+    <div class="drop" style="position:relative"><b>Drag photos or documents here</b><br><span class="mut">or browse files</span><br><small id="fn"></small>
+      <input type="file" name="files" multiple style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer" onchange="document.getElementById('fn').textContent=[...this.files].map(x=>x.name).join(', ')"></div>
+    <label class="chk"><input type="checkbox" name="Statutory" value="true">Statutory reportable incident (OHS Act)</label>
+    <label class="chk"><input type="checkbox" name="Anonymous" value="true">Report anonymously</label>
+  </div>
+  <div>
+    <div class="card" style="margin-top:0"><h2>Investigation workflow@(sel != null ? " · " + sel.Code : "")</h2>
+      @for (int i = 0; i < 6; i++) { var done = sel != null && i + 1 < sel.Status; var cur = sel != null && i + 1 == sel.Status;
+        <div class="st"><span class="n @(done ? "d" : cur ? "c" : "")">@(done ? "✓" : (i + 1).ToString())</span><div><b>@Data.Steps[i].Item1</b><small>@Data.Steps[i].Item2</small></div></div> }
+    </div>
+    <div class="card"><h2>Confidential reporting</h2><small>Reports go straight to the OHS officer. If you tick Report anonymously, your name is hidden from the record. Your account is only used to sign in.</small></div>
+  </div>
+</div>
+</form>
+<div class="card sc">
+  <div class="lr"><h2>@(mgr ? "All reports" : "My reports")</h2><small>Select a report to see its workflow</small></div>
+  @if (list.Count == 0) { <p class="mut">No reports yet. Fill in the form above and submit your first report.</p> } else {
+  <table><tr><th>Report</th><th>Type</th><th>When</th><th>Site</th><th>Location</th><th>Reported by</th><th>Stage</th>@if (mgr) { <th></th> }</tr>
+  @foreach (var i in list) {
+    <tr style="@(sel?.Id == i.Id ? "background:#fbf0d4" : "")"><td><a asp-action="Incidents" asp-route-id="@i.Id">@i.Code</a>@(i.Statutory ? " ⚑" : "")</td><td>@i.Type</td><td>@i.When.ToString("dd MMM yyyy HH:mm")</td><td>@i.Site</td><td>@i.Location</td><td>@i.Reporter</td>
+      <td><span class="t @(i.Status >= 7 ? "ok" : "info")">@Lbl(i)</span></td>
+      @if (mgr) { <td>@if (i.Status < 6) { <form method="post" asp-action="Advance"><input type="hidden" name="id" value="@i.Id"><button class="btn s">Move to next stage</button></form> }</td> }</tr>
+  }</table>
+  }
+</div>
+@if (sel != null) {
+<div class="card"><h2>@sel.Code · @sel.Type</h2>
+  <div class="li"><b>What happened</b><small>@sel.What</small></div>
+  <div class="two"><div class="li"><b>People involved</b><small>@(string.IsNullOrWhiteSpace(sel.People) ? "–" : sel.People)</small></div><div class="li"><b>Immediate action taken</b><small>@(string.IsNullOrWhiteSpace(sel.Immediate) ? "–" : sel.Immediate)</small></div></div>
+  @foreach (var fl in sel.Files.Split('|', StringSplitOptions.RemoveEmptyEntries)) { <p><a asp-action="Download" asp-route-name="@fl">@fl.Substring(fl.IndexOf('_') + 1)</a></p> }
+  <h2 style="margin-top:14px">Investigation</h2>
+  @if (mgr && sel.Status < 7) {
+    <form method="post" asp-action="Investigate"><input type="hidden" name="id" value="@sel.Id">
+      <div class="two"><div><label>Investigator</label><select name="investigator"><option value="">Select…</option>@foreach (var n in (List<string>)ViewBag.Investigators) { <option selected="@(n == sel.Investigator)">@n</option> }</select></div>
+        <div><label>Linked risk assessment</label><select name="hazard"><option value="">None</option>@foreach (var hz in (List<string>)ViewBag.Haz) { <option selected="@(hz == sel.HazardCode)">@hz</option> }</select></div></div>
+      <label>Root cause</label><textarea name="rootCause">@sel.RootCause</textarea>
+      <p><button class="btn">Save investigation</button></p></form>
+    <form method="post" asp-action="SignOff"><input type="hidden" name="id" value="@sel.Id"><button class="btn p">Sign off and close</button> <small>Needs an investigator and a root cause.</small></form>
+  } else {
+    <div class="li"><b>Investigator</b><small>@(string.IsNullOrEmpty(sel.Investigator) ? "Not assigned yet" : sel.Investigator)</small></div>
+    <div class="li"><b>Linked risk assessment</b><small>@(string.IsNullOrEmpty(sel.HazardCode) ? "None" : sel.HazardCode)</small></div>
+    <div class="li"><b>Root cause</b><small>@(string.IsNullOrEmpty(sel.RootCause) ? "Not recorded yet" : sel.RootCause)</small></div>
+    @if (sel.SignedOffAt != null) { <div class="li"><b>Signed off</b><small>@sel.SignedOffBy · @sel.SignedOffAt.Value.ToString("dd MMM yyyy HH:mm")</small></div> }
+  }
+</div>
+}
+<script>
+const f=document.getElementById('f'),k='ohs-draft';
+document.getElementById('draft').onclick=()=>{const d=Object.fromEntries(new FormData(f));delete d.__RequestVerificationToken;delete d.files;localStorage[k]=JSON.stringify(d);alert('Draft saved in this browser.')};
+f.onsubmit=()=>localStorage.removeItem(k);
+try{const d=JSON.parse(localStorage[k]||'{}');for(const[n,v]of Object.entries(d)){const el=f.elements[n];if(!el)continue;if(el.type==='checkbox')el.checked=true;else if(el.length)[...el].forEach(r=>r.checked=r.value===v);else el.value=v}}catch(e){}
+</script>

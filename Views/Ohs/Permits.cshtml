@@ -1,0 +1,23 @@
+@model List<Permit>
+@{ ViewData["Title"] = "Permits to work"; var mgr = Data.Mgr(User); var cs = Data.Cur(Context.Request); }
+<div class="bar">
+  <div><h1>Permits to work</h1><span class="pill">ISO 45001 · 8.1.4 Contractors and procurement · Construction Regulations</span></div>
+  <a class="btn p" href="#new" onclick="document.getElementById('new').open=true">Request permit</a>
+</div>
+<details id="new" class="card"><summary><b>Request a permit to work</b></summary>
+  <form method="post" asp-action="Permits"><div class="grid g4" style="margin:0">
+    <div><label>Site</label><select name="Site">@Data.SiteOpts(cs)</select></div><div><label>Contractor (must be registered)</label><select name="Contractor" required>@foreach (var c in (List<string>)ViewBag.Contractors) { <option>@c</option> }</select></div>
+    <div><label>Valid from</label><input type="date" name="ValidFrom" required></div><div><label>Valid to</label><input type="date" name="ValidTo" required></div></div>
+    <label>Work to be done</label><input type="text" name="Work" required><label>Safety controls and precautions</label><textarea name="Controls"></textarea>
+    <p><button class="btn p">Submit request</button></p></form>
+</details>
+<div class="card sc"><div class="lr"><h2>Permit register</h2><small>@Model.Count permit(s)</small></div>
+  @if (Model.Count == 0) { <p class="mut">No permits yet.</p> } else {
+  <table><tr><th>Permit</th><th>Site</th><th>Contractor</th><th>Work and controls</th><th>Valid</th><th>Status</th>@if (mgr) { <th></th> }</tr>
+  @foreach (var p in Model) {
+    <tr><td><b>@p.Code</b></td><td>@p.Site</td><td>@p.Contractor</td><td>@p.Work<small style="display:block">@p.Controls</small></td><td>@p.ValidFrom.ToString("dd MMM") – @p.ValidTo.ToString("dd MMM yyyy")</td><td><span class="t @Data.Tag(p.Status)">@p.Status</span></td>
+      @if (mgr) { <td><form method="post" asp-action="PermitStatus"><input type="hidden" name="id" value="@p.Id">
+        @if (p.Status == "Requested") { <button class="btn s p" name="status" value="Approved">Approve</button> <button class="btn s" name="status" value="Rejected">Reject</button> }
+        else if (p.Status == "Approved") { <button class="btn s" name="status" value="Closed">Close out</button> }</form></td> }</tr>
+  }</table> }
+</div>

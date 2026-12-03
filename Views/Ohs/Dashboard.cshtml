@@ -1,0 +1,52 @@
+@model Dash
+@{ ViewData["Title"] = "Dashboard"; var mx = Math.Max(9, Math.Max(Model.Near.Max(), Model.Inc.Max())); }
+<div class="bar">
+  <div><h1>Dashboard</h1><span class="pill">ISO 45001 · 9.1 Monitoring, measurement, analysis and evaluation</span></div>
+  <div class="row"><span class="mut">Viewing</span>
+    <a class="btn @(!Model.All ? "sel" : "")" asp-action="Dashboard" asp-route-scope="unit">@Data.Unit(User)</a><a class="btn @(Model.All ? "sel" : "")" asp-action="Dashboard" asp-route-scope="all">Whole department</a>
+    <button class="btn" onclick="window.print()">Export report</button><a class="btn p" asp-action="Incidents">Report incident</a></div>
+</div>
+<div class="qa">
+  <a class="qt" asp-action="Incidents">@Data.Ic("inc")<b>Report an incident</b><small>Near miss, injury or unsafe condition</small></a>
+  <a class="qt" asp-action="Inspections" asp-route-tpl="@("Office & fire safety")">@Data.Ic("chk")<b>Start an inspection</b><small>Checklist; failed items become actions</small></a>
+  <a class="qt" asp-action="Permits">@Data.Ic("perm")<b>Request a work permit</b><small>Contractors and high-risk work</small></a>
+  <a class="qt" asp-action="Documents">@Data.Ic("doc")<b>Policies and documents</b><small>OHS policy, plans and forms</small></a>
+</div>
+<div class="card sc"><div class="lr"><h2>Sites overview</h2><small>Select a site to filter every page</small></div>
+  <table><tr><th>Site</th><th>Open incidents</th><th>Overdue actions</th><th>Last inspection</th><th>Active permits</th></tr>
+  @foreach (var r in Model.Sites) { <tr><td><a href="@Url.Action("SetSite", "Ohs", new { site = r[0], returnUrl = "/Ohs/Dashboard" })">@r[0]</a></td><td>@r[1]</td><td>@(r[2] == "0" ? "0" : r[2])</td><td>@r[3]</td><td>@r[4]</td></tr> }</table></div>
+<div class="grid g4">
+  @foreach (var k in new[] { ("Open incidents", Model.Open.ToString(), $"{Model.Investigating} under investigation", "bad", "inc"), ("Overdue actions", Model.Overdue.ToString(), $"{Model.OverdueHigh} high priority", "warn", "clock"),
+                             ("Training compliance", Model.TrainPct + "%", "Target 95%", "ok", "trn"), ("Open audit findings", Model.Findings.ToString(), $"{Model.AuditsSoon} audit(s) due within 30 days", "info", "leg") }) {
+    <div class="card kpi"><span class="kc @k.Item4">@Data.Ic(k.Item5)</span><div><small>@k.Item1</small><b>@k.Item2</b><small>@k.Item3</small></div></div>
+  }
+</div>
+<div class="grid g2">
+  <div class="card">
+    <div class="row"><h2 style="margin:0">Incidents and near misses, last 12 months</h2><span class="t info">Near misses</span><span class="t bad">Incidents</span></div>
+    <div class="chart" style="margin-top:24px">
+      @for (int i = 0; i < 12; i++) {
+        <div class="col"><div class="bars"><i class="nm" title="Near misses: @Model.Near[i]" style="height:@(Model.Near[i] * 100 / mx)%"></i><i class="in" title="Incidents: @Model.Inc[i]" style="height:@(Model.Inc[i] * 100 / mx)%"></i></div><span>@Model.Months[i]</span></div>
+      }
+    </div>
+  </div>
+  <div class="card">
+    <div class="lr"><h2>Risk heat map</h2><a asp-action="Hazards">Open register</a></div>
+    <div class="heat">
+      @for (int r = 0; r < 5; r++) { for (int c = 0; c < 5; c++) { <div class="h @Data.Heat[r][c]">@(Model.Heat.TryGetValue($"{r + 1},{c + 1}", out var n) ? n.ToString() : "")</div> } }
+    </div>
+    <p><small>Likelihood (rows) × severity (columns)</small></p>
+  </div>
+</div>
+<div class="grid g2" style="grid-template-columns:1.6fr 1fr">
+  <div class="card">
+    <div class="lr"><h2>ISO 45001 clause readiness</h2><a asp-action="Compliance">View gaps</a></div>
+    <div class="two">
+      @foreach (var c in Data.Clauses) { <div><div class="lr"><span>@c.Item1</span><b>@c.Item2%</b></div><div class="pb"><i style="width:@c.Item2%"></i></div></div> }
+    </div>
+  </div>
+  <div class="card">
+    <div class="lr"><h2>Recent activity</h2><a asp-action="Incidents">All</a></div>
+    @foreach (var a in Model.Recent) { <div class="li"><b>@a[0]</b> @a[1]<small>@a[2]</small></div> }
+  </div>
+</div>

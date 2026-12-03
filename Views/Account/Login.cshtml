@@ -1,0 +1,21 @@
+@{ ViewData["Title"] = "Sign in"; ViewData["Bare"] = true; }
+<div class="lg">
+  <div class="card">
+    <h1>Occupational health and safety</h1><span class="pill">ISO 45001 management system</span>
+    <p class="mut">Sign in with your work email and password.</p>
+    @if (ViewBag.Err is string er) { <div class="err">@er</div> }
+    <form method="post" asp-action="Login">
+      <label for="em">Email</label><input id="em" type="text" name="email" autocomplete="username">
+      <label for="pw">Password</label><input id="pw" type="password" name="password" autocomplete="current-password" style="width:100%;border:1px solid #b9b4ae;border-radius:8px;padding:10px;font:inherit">
+      <p><button class="btn p wide" style="width:100%">Sign in</button></p>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Prototype accounts <span class="t info">Demo</span></h2>
+    @foreach (var a in new[] { ("OHS officer", "tshireletsob@nwpg.gov.za", "Triage, advance investigations, add hazards, actions, audits, training"), ("Unit manager", "manager@demo.local", "Same management rights"), ("Employee", "employee@demo.local", "Report incidents and view registers") }) {
+      <button type="button" class="kv" style="width:100%;cursor:pointer;text-align:left" onclick="document.getElementById('em').value='@a.Item2';document.getElementById('pw').value='Ohs@2026'">
+        <span><b style="text-align:left">@a.Item1</b><br><small>@a.Item2</small></span><small style="max-width:190px;text-align:right">@a.Item3</small></button>
+    }
+    <p><small>All demo accounts use the password Ohs@2026. Click one to fill the form.</small></p>
+  </div>
+</div>

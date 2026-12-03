@@ -1,0 +1,35 @@
+@model List<ActionItem>
+@{ ViewData["Title"] = "Actions"; var mgr = Data.Mgr(User); bool od = ViewBag.Overdue; var cols = new[] { ("Open", "Open", "open"), ("InProgress", "In progress", "prog"), ("Closed", "Verified and closed", "done") }; }
+<div class="bar">
+  <div><h1>Corrective &amp; preventive actions</h1><span class="pill">ISO 45001 · 10.2 Corrective action · 10.3 Continual improvement</span></div>
+  <div class="row"><a class="btn @(od ? "sel" : "")" asp-action="Actions" asp-route-overdue="@(!od)">@(od ? "Overdue only ✕" : "Filter")</a>@if (mgr) { <a class="btn p" href="#new" onclick="document.getElementById('new').open=true">New action</a> }</div>
+</div>
+@if (mgr) {
+<details id="new" class="card"><summary><b>New action</b></summary>
+  <form method="post" asp-action="AddAction"><div class="grid g4" style="margin:0">
+    <div><label>Action</label><input type="text" name="Title" required></div><div><label>Owner</label><input type="text" name="Owner" required></div><div><label>Site</label><select name="Site">@Data.SiteOpts(Data.Cur(Context.Request))</select></div>
+    <div><label>Priority</label><select name="Priority"><option>High</option><option selected>Medium</option><option>Low</option></select></div>
+    <div><label>Due date</label><input type="date" name="Due" required></div></div>
+    <p><button class="btn p">Create action</button></p></form>
+</details>
+}
+<div class="grid g3" style="align-items:start">
+  @foreach (var c in cols) {
+    var items = Model.Where(a => a.Status == c.Item1).ToList();
+    <div class="card kb @c.Item3"><div class="lr"><h2>@c.Item2</h2><span class="t info">@items.Count</span></div>
+      @foreach (var a in items) {
+        <div class="ac"><div class="r"><b>@a.Code</b><span class="t @Data.Tag(a.Status == "Closed" ? "Closed" : a.Priority)">@(a.Status == "Closed" ? "Closed" : a.Priority)</span></div>
+          <div>@a.Title</div><small>Source: @a.Source</small>
+          @if (a.Status != "Open") { <div class="pb"><i style="width:@a.Progress%"></i></div> }
+          <div class="lr"><small>@a.Owner · @a.Site</small><small style="@(Data.DueText(a).StartsWith("Overdue") ? "color:#8c1c20;font-weight:bold" : "")">@Data.DueText(a)</small></div>
+          @if (mgr && a.Status != "Closed") {
+            <div class="row" style="margin-top:8px">
+            @if (a.Status == "Open") { <form class="inl" method="post" asp-action="Move"><input type="hidden" name="id" value="@a.Id"><input type="hidden" name="op" value="start"><button class="btn s">Start work</button></form> }
+            else { <form class="inl" method="post" asp-action="Move"><input type="hidden" name="id" value="@a.Id"><input type="hidden" name="op" value="more"><button class="btn s">+25%</button></form>
+                   <form class="inl" method="post" asp-action="Move"><input type="hidden" name="id" value="@a.Id"><input type="hidden" name="op" value="close"><button class="btn s p">Verify and close</button></form> }
+            </div> }
+        </div>
+      }
+    </div>
+  }
+</div>

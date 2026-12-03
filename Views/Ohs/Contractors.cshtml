@@ -1,0 +1,27 @@
+@model List<Contractor>
+@{ ViewData["Title"] = "Contractors"; var mgr = Data.Mgr(User); var docs = new[] { ("Coid", "COID letter"), ("Insurance", "Public liability"), ("Plan", "H&S plan / file"), ("Induction", "Site induction") }; }
+<div class="bar">
+  <div><h1>Contractor safety files</h1><span class="pill">ISO 45001 · 8.1.4 Procurement and contractors · Construction Regulations</span></div>
+  @if (mgr) { <a class="btn p" href="#new" onclick="document.getElementById('new').open=true">Register contractor</a> }
+</div>
+@if (mgr) {
+<details id="new" class="card"><summary><b>Register a contractor</b></summary>
+  <form method="post" asp-action="Contractors"><div class="grid g4" style="margin:0">
+    <div><label>Company name</label><input type="text" name="Name" required></div><div><label>Contact person</label><input type="text" name="Contact"></div>
+    <div><label>COID letter valid until</label><input type="date" name="Coid"></div><div><label>Public liability valid until</label><input type="date" name="Insurance"></div>
+    <div><label>H&amp;S plan valid until</label><input type="date" name="Plan"></div><div><label>Site induction valid until</label><input type="date" name="Induction"></div></div>
+    <p><small>Leave a date empty if the document has not been received yet.</small></p><button class="btn p">Save contractor</button></form>
+</details>
+}
+<div class="card sc"><div class="lr"><h2>Contractor register</h2><small>A permit to work is only approved when all four documents are valid.</small></div>
+  @if (Model.Count == 0) { <p class="mut">No contractors registered yet.</p> } else {
+  <table><tr><th>Contractor</th>@foreach (var d in docs) { <th>@d.Item2</th> }<th>Overall</th></tr>
+  @foreach (var c in Model) {
+    var vals = new[] { c.Coid, c.Insurance, c.Plan, c.Induction };
+    <tr><td><b>@c.Name</b><small style="display:block">@c.Contact</small></td>
+      @for (int i = 0; i < 4; i++) { var st = Data.DocState(vals[i]);
+        <td><span class="t @Data.Tag(st)">@st</span><small style="display:block">@(vals[i]?.ToString("dd MMM yyyy") ?? "")</small>
+          @if (mgr) { <form method="post" asp-action="ContractorDoc"><input type="hidden" name="id" value="@c.Id"><input type="hidden" name="doc" value="@docs[i].Item1"><input type="date" name="expiry" style="width:140px;padding:4px"> <button class="btn s">Set</button></form> }</td> }
+      <td><span class="t @(c.Ok ? "ok" : "bad")">@(c.Ok ? "Compliant" : "Not compliant")</span></td></tr>
+  }</table> }
+</div>

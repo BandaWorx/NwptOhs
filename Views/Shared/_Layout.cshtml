@@ -1,0 +1,59 @@
+@inject NwptOhs.Db Ctx
+@{
+    var bare = ViewData["Bare"] as bool? == true;
+    var nm = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "";
+    var ini = string.Concat(nm.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpper(w[0])));
+    var cur = (string?)ViewContext.RouteData.Values["action"];
+    var cs = Data.Cur(Context.Request); var mg = Data.Mgr(User); var today = DateTime.Today; var d30 = today.AddDays(-30); var in30 = today.AddDays(30);
+    var alerts = new List<(string, string)>();
+    if (!bare) {   // "Needs attention" list for the bell, scoped to the selected site
+        int od = Ctx.Actions.Count(a => a.Status != "Closed" && a.Due < today && (cs == null || a.Site == cs)); if (od > 0) alerts.Add(($"{od} overdue corrective action(s)", "/Ohs/Actions?overdue=true"));
+        int ex = Ctx.Training.Count(t => t.Status == "Expired"); if (ex > 0) alerts.Add(($"{ex} expired training record(s)", "/Ohs/Training"));
+        if (mg) {
+            int cn = Ctx.Contractors.AsEnumerable().Count(c => !c.Ok); if (cn > 0) alerts.Add(($"{cn} contractor(s) with missing or expired safety documents", "/Ohs/Contractors"));
+            int tri = Ctx.Incidents.Count(i => i.Status == 1 && (cs == null || i.Site == cs)); if (tri > 0) alerts.Add(($"{tri} incident report(s) waiting for triage", "/Ohs/Incidents"));
+            int pr = Ctx.Permits.Count(p => p.Status == "Requested" && (cs == null || p.Site == cs)); if (pr > 0) alerts.Add(($"{pr} work permit(s) waiting for approval", "/Ohs/Permits"));
+            int au = Ctx.Audits.Count(a => a.Date >= today && a.Date <= in30 && (cs == null || a.Site == cs)); if (au > 0) alerts.Add(($"{au} audit(s) due within 30 days", "/Ohs/Compliance"));
+        }
+        foreach (var s in Data.Sites.Where(s => cs == null || s == cs)) if (!Ctx.Inspections.Any(i => i.Site == s && i.Date > d30)) alerts.Add(($"No inspection at {s} in 30 days", "/Ohs/Inspections"));
+    }
+    var nav = new[] { ("Dashboard", "Dashboard", "dash"), ("Hazards", "Hazards & Risks", "haz"), ("Incidents", "Incidents", "inc"), ("Inspections", "Inspections", "chk"), ("Permits", "Permits to work", "perm"), ("Contractors", "Contractors", "cont"),
+                      ("Actions", "Actions", "act"), ("Compliance", "Compliance & Audits", "leg"), ("Training", "Training", "trn"), ("Documents", "Documents", "doc") };
+}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@ViewData["Title"] – Provincial Treasury OHS</title><link rel="stylesheet" href="~/css/site.css"></head>
+<body>
+<header class="top">
+  <div class="brand"><img src="~/img/coa.png" alt="">
+    <div><b>provincial treasury</b><small>Department: Provincial Treasury<br>North West Provincial Government<br><strong>REPUBLIC OF SOUTH AFRICA</strong></small></div></div>
+  <div class="sp"></div>
+  @if (!bare) {
+    <form class="srchf" method="get" action="/Ohs/SetSite"><input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)">
+      <select class="sitesel" name="site" onchange="this.form.submit()" aria-label="Site"><option value="">All sites</option>@foreach (var s in Data.Sites) { <option selected="@(s == cs)">@s</option> }</select></form>
+    <form class="srchf" method="get" asp-controller="Ohs" asp-action="Search"><input class="srch" name="q" placeholder="Search hazards, incidents, actions" aria-label="Search"></form>
+    <details class="bellw"><summary class="bell" title="Needs attention">@Data.Ic("bell")@if (alerts.Count > 0) { <span class="badge">@alerts.Count</span> }</summary>
+      <div class="drop2"><b>Needs attention@(cs != null ? " · " + cs : "")</b>@if (alerts.Count == 0) { <p class="mut">You are all caught up.</p> }@foreach (var a in alerts) { <a href="@a.Item2">@a.Item1</a> }</div></details>
+    <div class="me"><span class="av">@ini</span><div><b>@Data.Email(User)</b><br>@Data.Unit(User) · @Data.RoleLabel(User)</div>
+      <form class="lo" method="post" asp-controller="Account" asp-action="Logout"><button class="btn">Sign out</button></form></div>
+  }
+  <img src="~/img/ndp.png" height="62" alt="NDP 2030">
+</header>
+<div class="shell">
+  @if (!bare) {
+    <nav class="side">
+      @foreach (var n in nav) { <a asp-controller="Ohs" asp-action="@n.Item1" class="@(cur == n.Item1 ? "on" : "")">@Data.Ic(n.Item3)@n.Item2</a> }
+      <div class="iso"><b>ISO 45001:2018</b><br>Occupational health and safety management system</div>
+    </nav>
+  }
+  <main class="@(bare ? "bare" : "")">
+    <div style="width:100%">
+    @if (!bare && cs != null) { <div class="li" style="margin:0 0 12px"><b>Site filter:</b> showing @cs only. <a href="/Ohs/SetSite?returnUrl=@Uri.EscapeDataString(Context.Request.Path + Context.Request.QueryString)">Show all sites</a></div> }
+    @if (TempData["msg"] is string m) { <div class="msg">@m</div> }
+    @if (TempData["err"] is string e) { <div class="err">@e</div> }
+    @RenderBody()
+    </div>
+  </main>
+</div>
+<footer class="foot"><span>Provincial Batho Pele Call Centre 0800 111 700 | www.nwpg.gov.za</span><span>“Building a North West Province that works for all”</span></footer>
+</body></html>

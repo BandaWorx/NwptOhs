@@ -1,0 +1,44 @@
+@model List<TrainingRecord>
+@{ ViewData["Title"] = "Training"; var mgr = Data.Mgr(User); var roles = Model.Select(t => t.Role).Distinct().ToList();
+   int valid = Model.Count(t => t.Status == "Valid"), due = Model.Count(t => t.Status == "Due soon"), exp = Model.Count(t => t.Status == "Expired"); }
+<div class="bar">
+  <div><h1>Training &amp; competence</h1><span class="pill">ISO 45001 · 7.2 Competence · 7.3 Awareness · 5.4 Consultation and participation</span></div>
+  <div class="row"><a class="btn" asp-action="ExportTraining">Export matrix</a>@if (mgr) { <a class="btn p" href="#new" onclick="document.getElementById('new').open=true">Assign training</a> }</div>
+</div>
+@if (mgr) {
+<details id="new" class="card"><summary><b>Assign training</b></summary>
+  <form method="post" asp-action="AssignTraining"><div class="grid g3" style="margin:0">
+    <div><label>Role</label><input type="text" name="role" list="roles" required><datalist id="roles">@foreach (var r in roles) { <option value="@r"></option> }</datalist></div>
+    <div><label>Course</label><select name="course">@foreach (var c in Data.Courses) { <option>@c</option> }</select></div>
+    <div><label>Status</label><select name="status"><option>Valid</option><option>Due soon</option><option>Expired</option><option>Not required</option></select></div></div>
+    <p><button class="btn p">Save</button></p></form>
+</details>
+}
+<div class="grid g3">
+  @foreach (var k in new[] { ("Valid", valid, "Training records up to date", "ok", "act"), ("Due in 30 days", due, "Book sessions now", "warn", "clock"), ("Expired", exp, "Remove from critical duties", "bad", "haz") }) {
+    <div class="card kpi"><span class="kc @k.Item4">@Data.Ic(k.Item5)</span><div><small>@k.Item1</small><b>@k.Item2</b><small>@k.Item3</small></div></div>
+  }
+</div>
+<div class="card sc">
+  <h2>Competence matrix</h2>
+  <table><tr><th>Role</th>@foreach (var c in Data.Courses) { <th>@c</th> }</tr>
+  @foreach (var r in roles) {
+    <tr><td><b>@r</b></td>@foreach (var c in Data.Courses) { var s = Model.FirstOrDefault(t => t.Role == r && t.Course == c)?.Status ?? "Not required";
+      <td>@if (s == "Not required") { <span class="mut">@s</span> } else { <span class="t @Data.Tag(s)">@s</span> }</td> }</tr>
+  }</table>
+</div>
+<div class="card sc">
+  <div class="lr"><h2>OHS committee and safety meetings (clause 5.4)</h2>@if (mgr) { <a class="btn p s" href="#mt" onclick="document.getElementById('mt').open=true">Record meeting</a> }</div>
+  @if (mgr) {
+  <details id="mt"><summary></summary>
+    <form method="post" asp-action="AddMeeting"><div class="grid g4" style="margin:0">
+      <div><label>Type</label><select name="Type"><option>OHS committee</option><option>Toolbox talk</option><option>Management review</option></select></div>
+      <div><label>Site</label><select name="Site">@Data.SiteOpts(Data.Cur(Context.Request))</select></div>
+      <div><label>Date</label><input type="date" name="Date" required></div><div><label>Attendees</label><input type="number" name="Attendees" value="0" min="0"></div></div>
+      <label>Topic</label><input type="text" name="Topic" required><label>Minutes and decisions</label><textarea name="Minutes"></textarea>
+      <p><button class="btn p">Save meeting</button></p></form>
+  </details> }
+  <table><tr><th>Type</th><th>Date</th><th>Site</th><th>Topic</th><th>Attendees</th></tr>
+  @foreach (var m in (List<Meeting>)ViewBag.Meetings) { <tr><td><b>@m.Type</b></td><td>@m.Date.ToString("dd MMM yyyy")</td><td>@m.Site</td><td>@m.Topic<small style="display:block">@m.Minutes</small></td><td>@m.Attendees</td></tr> }</table>
+  <div class="li lr"><span>Worker representatives</span><b>4</b></div><div class="li lr"><span>Management representatives</span><b>3</b></div><div class="li lr"><span>Meeting frequency</span><b>Quarterly</b></div>
+</div>

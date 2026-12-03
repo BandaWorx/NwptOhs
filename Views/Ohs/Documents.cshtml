@@ -1,0 +1,24 @@
+@model List<Doc>
+@{ ViewData["Title"] = "Documents"; var mgr = Data.Mgr(User); string? cat = ViewBag.Cat, q = ViewBag.Q; var acks = (List<DocAck>)ViewBag.Acks; int uid = Data.Uid(User), total = ViewBag.Total; }
+<div class="bar">
+  <div><h1>Documents</h1><span class="pill">ISO 45001 · 7.5 Documented information · 5.2 OHS policy</span></div>
+  @if (mgr) { <a class="btn p" href="#new" onclick="document.getElementById('new').open=true">Upload document</a> }
+</div>
+@if (mgr) {
+<details id="new" class="card"><summary><b>Upload a document</b></summary>
+  <form method="post" asp-action="Documents" enctype="multipart/form-data"><div class="grid g4" style="margin:0">
+    <div><label>Title</label><input type="text" name="title" required></div><div><label>Category</label><select name="category">@foreach (var c in Data.DocCats) { <option>@c</option> }</select></div>
+    <div><label>Applies to</label><select name="site"><option>All sites</option>@Data.SiteOpts(null)</select></div><div><label>Version</label><input type="text" name="version" placeholder="1.0"></div></div>
+    <label>File</label><input type="file" name="file" required><p><button class="btn p">Upload</button></p></form>
+</details>
+}
+<form method="get" class="card"><div class="grid e2" style="margin:0"><div><label>Search</label><input type="text" name="q" value="@q" placeholder="Document title"></div>
+  <div><label>Category</label><select name="cat" onchange="this.form.submit()"><option value="">All categories</option>@foreach (var c in Data.DocCats) { <option selected="@(c == cat)">@c</option> }</select></div></div></form>
+<div class="card sc"><div class="lr"><h2>Library</h2><small>@Model.Count document(s)</small></div>
+  @if (Model.Count == 0) { <p class="mut">No documents yet.@(mgr ? " Upload the OHS policy, emergency evacuation plans and inspection forms to get started." : "")</p> } else {
+  <table><tr><th>Title</th><th>Category</th><th>Applies to</th><th>Version</th><th>Uploaded</th><th>Read and understood</th><th></th></tr>
+  @foreach (var d in Model) { <tr><td><b>@d.Title</b></td><td>@d.Category</td><td>@d.Site</td><td>@d.Version</td><td>@d.Uploaded.ToString("dd MMM yyyy") · @d.By</td>
+    <td>@{ var cnt = acks.Count(a => a.DocId == d.Id); var mine = acks.Any(a => a.DocId == d.Id && a.UserId == uid); }
+      @if (mine) { <span class="t ok">✓ Acknowledged</span> } else { <form method="post" asp-action="AckDoc"><input type="hidden" name="id" value="@d.Id"><button class="btn s">I have read this</button></form> }
+      @if (mgr) { <small style="display:block">@cnt of @total staff</small> }</td><td><a class="btn s" asp-action="DownloadDoc" asp-route-id="@d.Id">Download</a></td></tr> }</table> }
+</div>

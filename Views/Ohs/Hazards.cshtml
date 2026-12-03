@@ -1,0 +1,43 @@
+@model List<Hazard>
+@{ ViewData["Title"] = "Hazards & Risks"; var mgr = Data.Mgr(User); string? q = ViewBag.Q, lv = ViewBag.Level, st = ViewBag.St; string us = ViewBag.UnitSel; string[] fills = { "#00613a", "#2f7a55", "#8cb8a0", "#d6e6dc", "#f4f1ee" }; }
+<div class="bar">
+  <div><h1>Hazard &amp; risk register</h1><span class="pill">ISO 45001 · 6.1.2 Hazard identification and risk assessment · 8.1.2 Eliminating hazards</span></div>
+  <div class="row"><a class="btn" asp-action="ExportHazards">Export</a>@if (mgr) { <a class="btn p" href="#new" onclick="document.getElementById('new').open=true">Add hazard</a> }</div>
+</div>
+@if (mgr) {
+<details id="new" class="card"><summary><b>New hazard</b></summary>
+  <form method="post" asp-action="AddHazard"><div class="grid g4" style="margin:0">
+    <div><label>Hazard</label><input type="text" name="Name" required></div><div><label>Location</label><input type="text" name="Loc" required></div><div><label>Site</label><select name="Site">@Data.SiteOpts(Data.Cur(Context.Request))</select></div>
+    <div><label>Likelihood (1–5)</label><select name="L">@for (int i = 1; i <= 5; i++) { <option value="@i">@i</option> }</select></div>
+    <div><label>Severity (1–5)</label><select name="S">@for (int i = 1; i <= 5; i++) { <option value="@i">@i</option> }</select></div>
+    <div><label>Residual likelihood after controls</label><select name="ResL">@for (int i = 1; i <= 5; i++) { <option value="@i">@i</option> }</select></div>
+    <div><label>Residual severity after controls</label><select name="ResS">@for (int i = 1; i <= 5; i++) { <option value="@i">@i</option> }</select></div>
+    <div><label>Legal reference</label><select name="Legal"><option value="">None</option>@foreach (var r in (List<string>)ViewBag.Reqs) { <option>@r</option> }</select></div>
+    <div><label>Control (use the hierarchy below)</label><input type="text" name="Control" required></div><div><label>Owner</label><input type="text" name="Owner" required></div>
+    <div><label>Review</label><select name="Review"><option>Monthly</option><option>Quarterly</option><option selected>Annual</option><option>Per project</option></select></div>
+    <div><label>&nbsp;</label><button class="btn p">Save hazard</button></div></div></form>
+</details>
+}
+<form method="get" class="card"><div class="grid g4" style="margin:0">
+  <div><label>Search</label><input type="text" name="q" value="@q" placeholder="Hazard or location"></div>
+  <div><label>Unit</label><select name="unit" onchange="this.form.submit()"><option value="mine" selected="@(us != "all")">@Data.Unit(User) (my unit)</option><option value="all" selected="@(us == "all")">Whole department</option></select></div>
+  <div><label>Risk level</label><select name="level" onchange="this.form.submit()"><option value="">All levels</option>@foreach (var l in new[] { "High", "Medium", "Low" }) { <option selected="@(lv == l)">@l</option> }</select></div>
+  <div><label>Status</label><select name="status" onchange="this.form.submit()"><option value="">All statuses</option>@foreach (var l in new[] { "Open", "Controlled" }) { <option selected="@(st == l)">@l</option> }</select></div>
+</div></form>
+<div class="card sc">
+  <div class="lr"><h2>Register</h2><small>@Model.Count hazard(s)</small></div>
+  <table><tr><th>ID</th><th>Hazard</th><th>Site</th><th>Location</th><th>L × S</th><th>Risk</th><th>Residual</th><th>Control</th><th>Owner</th><th>Review</th><th>Status</th></tr>
+  @foreach (var h in Model) {
+    <tr><td><b>@h.Code</b></td><td>@h.Name@if (!string.IsNullOrEmpty(h.Legal)) { <small style="display:block">⚖ @h.Legal</small> }</td><td>@h.Site</td><td>@h.Loc</td><td>@h.L × @h.S</td><td><span class="t @Data.Tag(h.Level)">@h.Level</span></td><td><span class="t @Data.Tag(h.Residual)">@h.Residual</span></td><td>@h.Control</td><td>@h.Owner</td><td>@h.Review</td>
+      <td>@if (mgr) { <form method="post" asp-action="SetStatus"><input type="hidden" name="kind" value="hazard"><input type="hidden" name="id" value="@h.Id">
+          <select class="sm" name="status" onchange="this.form.submit()"><option selected="@(h.Status == "Open")">Open</option><option selected="@(h.Status == "Controlled")">Controlled</option></select></form> } else { <span class="t @Data.Tag(h.Status)">@h.Status</span> }
+        @if (h.Approval == "Draft") { if (mgr) { <form method="post" asp-action="ApproveHazard"><input type="hidden" name="id" value="@h.Id"><button class="btn s p">Approve</button></form> } else { <span class="t warn">Draft</span> } }</td></tr>
+  }</table>
+</div>
+<div class="card">
+  <h2>Hierarchy of controls</h2>
+  @for (int i = 0; i < 5; i++) {
+    <div class="hc" style="background:@fills[i];margin-left:@(i * 6)px;color:@(i < 2 ? "#fff" : "#1c1c1c")"><b>@Data.Hierarchy[i].Item1</b><small>@Data.Hierarchy[i].Item2</small></div>
+  }
+  <p><small>Most effective at the top, least effective at the bottom</small></p>
+</div>

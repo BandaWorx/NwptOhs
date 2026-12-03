@@ -1,0 +1,41 @@
+@model List<Requirement>
+@{ ViewData["Title"] = "Compliance & Audits"; var mgr = Data.Mgr(User); var aud = (List<Audit>)ViewBag.Audits; var agenda = (List<string>)ViewBag.Agenda;
+   int ok = Model.Count(r => r.Status == "Compliant"), rd = Model.Count(r => r.Status == "Review due"), nc = Model.Count(r => r.Status == "Non-compliant"), pct = Model.Count == 0 ? 0 : ok * 100 / Model.Count; }
+<div class="bar">
+  <div><h1>Legal compliance &amp; audits</h1><span class="pill">ISO 45001 · 6.1.3 Legal requirements · 9.2 Internal audit · 9.3 Management review</span></div>
+  @if (mgr) { <a class="btn p" href="#new" onclick="document.getElementById('new').open=true">Schedule audit</a> }
+</div>
+@if (mgr) {
+<details id="new" class="card"><summary><b>Schedule audit</b></summary>
+  <form method="post" asp-action="AddAudit"><div class="grid g3" style="margin:0">
+    <div><label>Audit scope</label><input type="text" name="Title" required></div><div><label>Site</label><select name="Site">@Data.SiteOpts(Data.Cur(Context.Request))</select></div><div><label>Date</label><input type="date" name="Date" required></div>
+    <div><label>Open findings so far</label><input type="number" name="Findings" value="0" min="0"></div></div>
+    <p><button class="btn p">Schedule audit</button></p></form>
+</details>
+}
+<div class="card sc">
+  <h2>Legal and other requirements</h2>
+  <table><tr><th>Requirement</th><th>Applies to</th><th>Status</th><th>Next review</th></tr>
+  @foreach (var r in Model) {
+    <tr><td><b>@r.Name</b></td><td>@r.AppliesTo</td>
+      <td>@if (mgr) { <form method="post" asp-action="SetStatus"><input type="hidden" name="kind" value="req"><input type="hidden" name="id" value="@r.Id">
+          <select class="sm" name="status" onchange="this.form.submit()">@foreach (var s in new[] { "Compliant", "Review due", "Non-compliant" }) { <option selected="@(r.Status == s)">@s</option> }</select></form> } else { <span class="t @Data.Tag(r.Status)">@r.Status</span> }</td>
+      <td>@r.Review</td></tr>
+  }</table>
+</div>
+<div class="card"><h2>Overall compliance</h2>
+  <div class="donut" style="background:conic-gradient(var(--g) @pct%,#e3dfda 0)"><b>@pct%</b></div>
+  <div class="lr" style="margin-top:14px"><span class="t ok">Compliant @ok</span><span class="t warn">Review due @rd</span><span class="t bad">Non-compliant @nc</span></div>
+</div>
+<div class="grid e2">
+  <div class="card"><div class="lr"><h2>Internal audit programme</h2><small>@aud.Count audit(s)</small></div>
+    @foreach (var a in aud) { <div class="li lr"><span><b>@a.Code</b> @a.Title<small>@a.Site · @a.Findings open finding(s)</small></span><span class="t info">@a.Date.ToString("MMM yyyy")</span></div> }</div>
+  <div class="card"><div class="lr"><h2>Management review (clause 9.3)</h2><a class="btn p" href="#agenda" onclick="document.getElementById('agenda').open=true">Prepare agenda</a></div>
+    <div class="li"><b>Inputs</b><small>Audit results, incident trends, objectives progress, legal compliance</small></div>
+    <div class="li"><b>Outputs</b><small>Decisions on resources, policy changes and improvement actions</small></div></div>
+</div>
+<details id="agenda" class="card"><summary><b>Management review agenda · @DateTime.Today.ToString("dd MMM yyyy")</b></summary>
+  @for (int i = 0; i < agenda.Count; i++) { <div class="li"><b>@(i + 1). Input</b><small>@agenda[i]</small></div> }
+  <div class="li"><b>5. Outputs</b><small>Decisions on resources, policy changes and improvement actions</small></div>
+  <p><button class="btn" onclick="window.print()">Print agenda</button></p>
+</details>

@@ -1,0 +1,25 @@
+@model List<Inspection>
+@{ ViewData["Title"] = "Inspections"; string? tpl = ViewBag.Tpl; var cs = Data.Cur(Context.Request); }
+<div class="bar">
+  <div><h1>Inspections</h1><span class="pill">ISO 45001 · 9.1 Monitoring · 8.1.2 Hazard control · General Safety Regulations</span></div>
+  <a class="btn p" href="#new" onclick="document.getElementById('new').open=true">Start inspection</a>
+</div>
+<details id="new" class="card" open="@(tpl != null)"><summary><b>New inspection</b></summary>
+  <form method="get" asp-action="Inspections"><label>1. Choose a checklist</label>
+    <div class="row"><select name="tpl" style="max-width:320px" onchange="this.form.submit()"><option value="">Select…</option>@foreach (var k in Data.Checklists.Keys) { <option selected="@(k == tpl)">@k</option> }</select><button class="btn">Load checklist</button></div></form>
+  @if (tpl != null) {
+    var items = Data.Checklists[tpl];
+    <form method="post" asp-action="Inspections"><input type="hidden" name="tpl" value="@tpl">
+      <div class="grid e2" style="margin:0"><div><label>2. Site inspected</label><select name="site">@Data.SiteOpts(cs)</select></div><div><label>Owner for any corrective actions</label><input type="text" name="owner" placeholder="Facilities"></div></div>
+      <label>3. Mark each item</label>
+      <table>@for (int n = 0; n < items.Length; n++) { <tr><td>@(n + 1). @items[n]</td><td class="rd"><label><input type="radio" name="@("r" + n)" value="Pass" checked>Pass</label><label><input type="radio" name="@("r" + n)" value="Fail">Fail</label><label><input type="radio" name="@("r" + n)" value="NA">N/A</label></td></tr> }</table>
+      <label>Notes</label><textarea name="notes"></textarea>
+      <p><small>Items marked Fail become corrective actions automatically (7 days for fire, exit and electrical items, otherwise 14 days).</small></p>
+      <button class="btn p">Save inspection</button></form>
+  }
+</details>
+<div class="card sc"><div class="lr"><h2>Inspection history</h2><small>@Model.Count inspection(s)</small></div>
+  @if (Model.Count == 0) { <p class="mut">No inspections yet. Click Start inspection to do your first walkabout.</p> } else {
+  <table><tr><th>ID</th><th>Date</th><th>Site</th><th>Checklist</th><th>Inspector</th><th>Score</th><th>Failed items</th></tr>
+  @foreach (var i in Model) { <tr><td><b>@i.Code</b></td><td>@i.Date.ToString("dd MMM yyyy")</td><td>@i.Site</td><td>@i.Template</td><td>@i.Inspector</td><td><span class="t @Data.ScoreTag(i.Score)">@i.Score%</span></td><td>@i.Failed</td></tr> }</table> }
+</div>
